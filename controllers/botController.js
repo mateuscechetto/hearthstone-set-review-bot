@@ -17,10 +17,11 @@ const isMessageRatingValid = (messageRating) => {
     return messageRating && messageRating > 0 && messageRating < 5;
 }
 
-const currentExpansion = "Escape from Violet Hold";
+const currentExpansion = "Reign of the Black Empire";
 const minRatings = 1;
 
 const cardsPerExpansion = {
+    "Reign of the Black Empire": 135,
     "Escape from Violet Hold": 135,
     "CATACLYSM": 135,
     "Echoes of the Infinite": 38,
@@ -40,6 +41,7 @@ const cardsPerExpansion = {
 };
 
 const hasExpansionBeingRated = {
+    "Reign of the Black Empire": false,
     "Escape from Violet Hold": true,
     "CATACLYSM": true,
     "Echoes of the Infinite": true,

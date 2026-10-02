@@ -8,9 +8,10 @@ import {
   map,
 } from 'rxjs';
 
-export const CURRENT_EXPANSION = 'Escape from Violet Hold';
+export const CURRENT_EXPANSION = 'Reign of the Black Empire';
 
 export const EXPANSIONS = [
+  'Reign of the Black Empire',
   'Escape from Violet Hold',
   'CATACLYSM',
   'Echoes of the Infinite',
