@@ -41,7 +41,7 @@ const cardsPerExpansion = {
 };
 
 const hasExpansionBeingRated = {
-    "Reign of the Black Empire": false,
+    "Reign of the Black Empire": true,
     "Escape from Violet Hold": true,
     "CATACLYSM": true,
     "Echoes of the Infinite": true,
