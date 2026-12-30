@@ -22,7 +22,13 @@ import {
   AutoCompleteCompleteEvent,
   AutoCompleteModule,
 } from 'primeng/autocomplete';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import {
+  FormBuilder,
+  FormGroup,
+  FormsModule,
+  ReactiveFormsModule,
+} from '@angular/forms';
+import { DropdownModule } from 'primeng/dropdown';
 import { PossessivePipe } from '@app/shared/pipes/possessive.pipe';
 import { ShareSummaryModalComponent } from '@app/card-view/ui/share-summary-modal/share-summary-modal.component';
 import { VotesPerRatingChartComponent } from '@shared/ui/chart/votes-per-rating-chart/votes-per-rating-chart.component';
@@ -47,7 +53,9 @@ import { AvgRatingTableComponent } from '@app/card-view/ui/avg-rating-table/avg-
     RouterLink,
     AsyncPipe,
     AutoCompleteModule,
+    FormsModule,
     ReactiveFormsModule,
+    DropdownModule,
     JsonPipe,
     PossessivePipe,
     ShareSummaryModalComponent,
@@ -62,6 +70,15 @@ export class CardViewPage {
   shouldShowModal = false;
   modalCard?: RatedCard;
   cards!: RatedCard[];
+  filteredCards: RatedCard[] = [];
+  classOptions: { label: string; value: HearthstoneClass | null }[] = [
+    { label: 'All Classes', value: null },
+    ...Object.values(HearthstoneClass).map((hsClass) => ({
+      label: hsClass,
+      value: hsClass,
+    })),
+  ];
+  selectedClass: HearthstoneClass | null = null;
   loggedUser: User | null = null;
   pageUser: User | undefined;
   shouldShowShareModal = false;
@@ -127,8 +144,26 @@ export class CardViewPage {
   ngOnInit() {
     this.isInPreExpansionSeason = this.environment.isInPreExpansionSeason();
     this.cards = RATED_CARDS_MOCK;
+    this.filteredCards = this.filterCardsByClass(
+      this.cards,
+      this.selectedClass
+    );
 
     this.compareReviewersFormChanges$.subscribe();
+
+    this.route.queryParams.subscribe((params: Params) => {
+      const classParam = params['class'];
+      const validClass = Object.values(HearthstoneClass).includes(classParam)
+        ? (classParam as HearthstoneClass)
+        : null;
+      if (this.selectedClass !== validClass) {
+        this.selectedClass = validClass;
+        this.filteredCards = this.filterCardsByClass(
+          this.cards,
+          this.selectedClass
+        );
+      }
+    });
 
     this.route.params
       .pipe(
@@ -137,15 +172,14 @@ export class CardViewPage {
         ),
         tap((pageUser) => (this.pageUser = pageUser)),
         switchMap((pageUser) => this.service.getCards(pageUser.name)),
-        tap(
-          (cards) =>
-            (this.cards = this.sortCardsByClassAndMana(
-              cards.map((card) => ({
-                ...card.card,
-                rating: card.rating,
-                chatRating: card.chatRating,
-              }))
-            ))
+        tap((cards) =>
+          this.setCards(
+            cards.map((card) => ({
+              ...card.card,
+              rating: card.rating,
+              chatRating: card.chatRating,
+            }))
+          )
         )
       )
       .subscribe();
@@ -172,8 +206,13 @@ export class CardViewPage {
   }
 
   changeCard(event: number) {
-    const index = this.cards.findIndex((c) => c.name == this.modalCard?.name);
-    this.modalCard = this.cards[index + event] || this.modalCard;
+    const index = this.filteredCards.findIndex(
+      (c) => c.name == this.modalCard?.name
+    );
+    if (index === -1) {
+      return;
+    }
+    this.modalCard = this.filteredCards[index + event] || this.modalCard;
   }
 
   changedCardRate(event: number) {
@@ -181,9 +220,7 @@ export class CardViewPage {
     if (card) {
       const copy = { ...card };
       copy.rating = event;
-      this.cards = this.sortCardsByClassAndMana(
-        this.cards.map((c) => (c.name == copy.name ? copy : c))
-      );
+      this.setCards(this.cards.map((c) => (c.name == copy.name ? copy : c)));
     }
   }
 
@@ -194,7 +231,7 @@ export class CardViewPage {
     this.ratingService
       .rateCard(card.name, rating, this.userService.getUserToken())
       .subscribe((_) => {
-        this.cards = this.sortCardsByClassAndMana(
+        this.setCards(
           this.cards.map((c) =>
             c.name == card.name ? { ...c, rating: rating } : c
           )
@@ -249,7 +286,7 @@ export class CardViewPage {
         .stopRecording(card.name, this.userService.getUserToken())
         .subscribe({
           next: (ratedCard) => {
-            this.cards = this.sortCardsByClassAndMana(
+            this.setCards(
               this.cards.map((c) =>
                 c.name == card.name
                   ? { ...c, chatRating: ratedCard.chatRating }
@@ -265,6 +302,46 @@ export class CardViewPage {
           error: (e) => console.log(e),
         });
     }
+  }
+
+  onClassFilterChange(selectedClass: HearthstoneClass | null) {
+    this.selectedClass = selectedClass;
+    this.filteredCards = this.filterCardsByClass(
+      this.cards,
+      this.selectedClass
+    );
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { class: this.selectedClass || null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  private setCards(cards: RatedCard[]): void {
+    this.cards = this.sortCardsByClassAndMana(cards);
+    this.filteredCards = this.filterCardsByClass(
+      this.cards,
+      this.selectedClass
+    );
+  }
+
+  private filterCardsByClass(
+    cards: RatedCard[],
+    selectedClass: HearthstoneClass | null
+  ): RatedCard[] {
+    if (!selectedClass) {
+      return cards;
+    }
+    return cards.filter((card) =>
+      this.getCardClasses(card.hsClass).includes(selectedClass)
+    );
+  }
+
+  private getCardClasses(hsClass: string): HearthstoneClass[] {
+    if (!hsClass) {
+      return [HearthstoneClass.NEUTRAL];
+    }
+    return hsClass.split('/') as HearthstoneClass[];
   }
 
   sortCardsByClassAndMana(cards: RatedCard[]): RatedCard[] {
